@@ -45,11 +45,7 @@ class PolymarketClient {
 
     if (keyword.length > 0) return this._extractMarket(keyword[0]);
 
-    throw new Error(
-      'No active BTC 5-minute up/down market found on Polymarket. ' +
-      'Use --market-id / --yes-token / --no-token to specify one manually, ' +
-      'or run without --market-id to use simulation mode.',
-    );
+    throw new Error('No active BTC 5-minute up/down market found on Polymarket.');
   }
 
   // ── Private helpers ─────────────────────────────────────────────────────────

@@ -13,49 +13,27 @@ const log = createLogger('POLYMARKET');
  * Protocol reference:
  *   https://docs.polymarket.com/#websocket-api
  *
- * If no marketConditionId is configured the stream operates in SIMULATION
- * mode: it generates synthetic orderbook data so the ArbitrageEngine can
- * run without a live Polymarket connection.
- *
  * Emits:
  *   EventBus 'polymarket:book' → { marketId, yes, no, timestamp }
  *     yes / no: { bestBid, bestAsk }
  */
 class PolymarketStream {
-  /**
-   * @param {object} cfg – polymarket config section
-   */
   constructor(cfg) {
     this._cfg        = cfg;
     this._ws         = null;
     this._running    = false;
     this._retryTimer = null;
-    this._simTimer   = null;
-
-    // Last known prices for simulation drift
-    this._simYes = 0.50;
-    this._simNo  = 0.50;
-  }
-
-  get isSimulated() {
-    return !this._cfg.marketConditionId;
   }
 
   start() {
     this._running = true;
-    if (this.isSimulated) {
-      log.warn('start', 'No POLYMARKET_MARKET_ID set – running in SIMULATION mode');
-      this._startSimulation();
-    } else {
-      log.info('start', `Connecting to Polymarket WS – market ${this._cfg.marketConditionId}`);
-      this._connect();
-    }
+    log.info('start', `Connecting to Polymarket WS – market ${this._cfg.marketConditionId}`);
+    this._connect();
   }
 
   stop() {
     this._running = false;
     clearTimeout(this._retryTimer);
-    clearInterval(this._simTimer);
     if (this._ws) {
       this._ws.terminate();
       this._ws = null;
@@ -63,7 +41,7 @@ class PolymarketStream {
     log.info('stop', 'Disconnected');
   }
 
-  // ── Real WS ────────────────────────────────────────────────────────────────
+  // ── WebSocket ───────────────────────────────────────────────────────────────
 
   _connect() {
     const ws = new WebSocket(this._cfg.wsUrl);
@@ -77,11 +55,8 @@ class PolymarketStream {
     ws.on('message', (raw) => {
       try {
         const messages = JSON.parse(raw);
-        // Polymarket sends arrays of events
         const list = Array.isArray(messages) ? messages : [messages];
-        for (const msg of list) {
-          this._handleMessage(msg);
-        }
+        for (const msg of list) this._handleMessage(msg);
       } catch (err) {
         log.warn('message', 'Parse error', err.message);
       }
@@ -103,7 +78,7 @@ class PolymarketStream {
     const payload = {
       auth:       {},
       type:       'Market',
-      markets:    marketConditionId ? [marketConditionId] : [],
+      markets:    [marketConditionId],
       assets_ids: [yesTokenId, noTokenId].filter(Boolean),
     };
 
@@ -111,10 +86,6 @@ class PolymarketStream {
     log.info('subscribe', 'Sent subscription', payload);
   }
 
-  /**
-   * Parse Polymarket CLOB book events.
-   * Event types: 'book', 'price_change', 'tick_size_change', 'last_trade_price'
-   */
   _handleMessage(msg) {
     if (!msg || !msg.event_type) return;
 
@@ -135,8 +106,7 @@ class PolymarketStream {
     const bestBid = bids.length ? parseFloat(bids[bids.length - 1].price) : null;
 
     const isYes = asset_id === yesTokenId;
-
-    const slot = { bestBid, bestAsk };
+    const slot  = { bestBid, bestAsk };
 
     return {
       marketId:  this._cfg.marketConditionId,
@@ -152,45 +122,6 @@ class PolymarketStream {
     this._retryTimer = setTimeout(() => {
       if (this._running) this._connect();
     }, delay);
-  }
-
-  // ── Simulation ─────────────────────────────────────────────────────────────
-
-  /**
-   * Generates synthetic Polymarket orderbook ticks every 2 s.
-   * Prices drift randomly to mimic a real market.
-   */
-  _startSimulation() {
-    const TICK_INTERVAL = 2000;
-
-    const emit = () => {
-      // Drift YES price ±0.5 % per tick, clamp [0.05, 0.95]
-      const drift   = (Math.random() - 0.5) * 0.01;
-      this._simYes  = Math.min(0.95, Math.max(0.05, this._simYes + drift));
-      this._simNo   = 1 - this._simYes;
-
-      const spread = 0.005;
-
-      const book = {
-        marketId: 'SIM-BTC-5MIN',
-        yes: {
-          bestBid: parseFloat((this._simYes - spread).toFixed(4)),
-          bestAsk: parseFloat((this._simYes + spread).toFixed(4)),
-        },
-        no: {
-          bestBid: parseFloat((this._simNo - spread).toFixed(4)),
-          bestAsk: parseFloat((this._simNo + spread).toFixed(4)),
-        },
-        simulated: true,
-        timestamp: Date.now(),
-      };
-
-      log.debug('sim', `YES ${(this._simYes * 100).toFixed(1)}¢  NO ${(this._simNo * 100).toFixed(1)}¢`);
-      EventBus.emit('polymarket:book', book);
-    };
-
-    emit(); // immediate first tick
-    this._simTimer = setInterval(emit, TICK_INTERVAL);
   }
 }
 

@@ -81,7 +81,7 @@ class ArbitrageEngine {
         `EV=${ev >= 0 ? '+' : ''}${ev.toFixed(4)} | side=${side} | ask=${askPrice} | BTC ${direction} ${pct > 0 ? '+' : ''}${pct.toFixed(3)}%`,
       );
     } else {
-      log.info('signal', `side=${side} | BTC ${direction} ${pct > 0 ? '+' : ''}${pct.toFixed(3)}% | no orderbook (simulated)`);
+      log.info('signal', `side=${side} | BTC ${direction} ${pct > 0 ? '+' : ''}${pct.toFixed(3)}% | awaiting orderbook`);
     }
 
     this._lastSignal = now;

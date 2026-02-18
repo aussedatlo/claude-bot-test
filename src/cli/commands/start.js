@@ -31,25 +31,19 @@ function buildConfig(opts) {
 // ── Market resolution ───────────────────────────────────────────────────────
 
 async function resolveMarket(cfg) {
-  try {
-    const market = await new PolymarketClient().findBtc5MinMarket();
-    cfg.polymarket.marketConditionId = market.conditionId;
-    cfg.polymarket.yesTokenId        = market.yesTokenId;
-    cfg.polymarket.noTokenId         = market.noTokenId;
-    cfg.polymarket.resolvedSlug      = market.slug;
-    cfg.polymarket.resolvedQuestion  = market.question;
-    cfg.polymarket.resolvedEndDate   = market.endDate;
-  } catch (err) {
-    log.warn('market', `Discovery failed (${err.message}) – falling back to simulation mode`);
-  }
+  const market = await new PolymarketClient().findBtc5MinMarket();
+  cfg.polymarket.marketConditionId = market.conditionId;
+  cfg.polymarket.yesTokenId        = market.yesTokenId;
+  cfg.polymarket.noTokenId         = market.noTokenId;
+  cfg.polymarket.resolvedSlug      = market.slug;
+  cfg.polymarket.resolvedQuestion  = market.question;
+  cfg.polymarket.resolvedEndDate   = market.endDate;
 }
 
 // ── Banner ──────────────────────────────────────────────────────────────────
 
 function printBanner(cfg) {
-  const pm      = cfg.polymarket;
-  const simMode = !pm.marketConditionId;
-  const market  = pm.resolvedQuestion || 'SIMULATION';
+  const pm = cfg.polymarket;
 
   console.log('');
   console.log(chalk.bold.cyan('  ╔══════════════════════════════════════════╗'));
@@ -62,8 +56,8 @@ function printBanner(cfg) {
   console.log(chalk.gray(`    Window    : ${cfg.arbitrage.windowMs / 1000}s`));
   console.log(chalk.gray(`    Cooldown  : ${cfg.arbitrage.cooldownMs / 1000}s`));
   console.log(chalk.gray(`    Order     : $${cfg.arbitrage.orderSizeUsd}`));
-  console.log(chalk.gray(`    Market    : ${simMode ? chalk.yellow('SIMULATION') : chalk.green(market)}`));
-  if (pm.resolvedEndDate) console.log(chalk.gray(`    Expires   : ${pm.resolvedEndDate}`));
+  console.log(chalk.gray(`    Market    : ${chalk.green(pm.resolvedQuestion)}`));
+  console.log(chalk.gray(`    Expires   : ${pm.resolvedEndDate}`));
   console.log(chalk.gray(`    Log level : ${cfg.logLevel}`));
   console.log('');
 }
@@ -74,7 +68,13 @@ async function startCommand(opts) {
   const cfg = buildConfig(opts);
   setLogLevel(cfg.logLevel);
 
-  await resolveMarket(cfg);
+  try {
+    await resolveMarket(cfg);
+  } catch (err) {
+    log.error('market', `Failed to find active BTC 5-min market: ${err.message}`);
+    process.exit(1);
+  }
+
   printBanner(cfg);
 
   const binanceStream    = new BinanceStream(cfg.binance);
