@@ -1,36 +1,43 @@
-'use strict';
-
-const chalk              = require('chalk');
-const defaults           = require('../../config/defaults');
-const { setLogLevel }    = require('../../utils/logger');
-const { createLogger }   = require('../../utils/logger');
-const BinanceStream      = require('../../services/binance/BinanceStream');
-const PriceAnalyzer      = require('../../services/binance/PriceAnalyzer');
-const PolymarketStream   = require('../../services/polymarket/PolymarketStream');
-const PolymarketClient   = require('../../services/polymarket/PolymarketClient');
-const OrderSimulator     = require('../../services/polymarket/OrderSimulator');
-const ArbitrageEngine    = require('../../services/arbitrage/ArbitrageEngine');
+import chalk from 'chalk';
+import defaults from '../../config/defaults';
+import { setLogLevel, createLogger } from '../../utils/logger';
+import BinanceStream from '../../services/binance/BinanceStream';
+import PriceAnalyzer from '../../services/binance/PriceAnalyzer';
+import PolymarketStream from '../../services/polymarket/PolymarketStream';
+import PolymarketClient from '../../services/polymarket/PolymarketClient';
+import OrderSimulator from '../../services/polymarket/OrderSimulator';
+import ArbitrageEngine from '../../services/arbitrage/ArbitrageEngine';
+import type { AppConfig } from '../../types';
 
 const log = createLogger('CLI');
 
+interface StartOpts {
+  symbol?:    string;
+  threshold?: string;
+  window?:    string;
+  cooldown?:  string;
+  orderSize?: string;
+  logLevel?:  string;
+}
+
 // ── Config builder ──────────────────────────────────────────────────────────
 
-function buildConfig(opts) {
-  const cfg = JSON.parse(JSON.stringify(defaults));
+function buildConfig(opts: StartOpts): AppConfig {
+  const cfg: AppConfig = JSON.parse(JSON.stringify(defaults)) as AppConfig;
 
-  if (opts.logLevel)  cfg.logLevel = opts.logLevel;
-  if (opts.threshold) cfg.arbitrage.thresholdPct = parseFloat(opts.threshold);
-  if (opts.window)    cfg.arbitrage.windowMs      = parseInt(opts.window, 10) * 1000;
-  if (opts.cooldown)  cfg.arbitrage.cooldownMs     = parseInt(opts.cooldown, 10) * 1000;
-  if (opts.orderSize) cfg.arbitrage.orderSizeUsd   = parseFloat(opts.orderSize);
-  if (opts.symbol)    cfg.binance.symbol           = opts.symbol.toLowerCase();
+  if (opts.logLevel)  cfg.logLevel                  = opts.logLevel;
+  if (opts.threshold) cfg.arbitrage.thresholdPct    = parseFloat(opts.threshold);
+  if (opts.window)    cfg.arbitrage.windowMs         = parseInt(opts.window, 10) * 1000;
+  if (opts.cooldown)  cfg.arbitrage.cooldownMs       = parseInt(opts.cooldown, 10) * 1000;
+  if (opts.orderSize) cfg.arbitrage.orderSizeUsd     = parseFloat(opts.orderSize);
+  if (opts.symbol)    cfg.binance.symbol             = opts.symbol.toLowerCase();
 
   return cfg;
 }
 
 // ── Market resolution ───────────────────────────────────────────────────────
 
-async function resolveMarket(cfg) {
+async function resolveMarket(cfg: AppConfig): Promise<void> {
   const market = await new PolymarketClient().findBtc5MinMarket();
   cfg.polymarket.marketConditionId = market.conditionId;
   cfg.polymarket.yesTokenId        = market.yesTokenId;
@@ -42,7 +49,7 @@ async function resolveMarket(cfg) {
 
 // ── Banner ──────────────────────────────────────────────────────────────────
 
-function printBanner(cfg) {
+function printBanner(cfg: AppConfig): void {
   const pm = cfg.polymarket;
 
   console.log('');
@@ -64,14 +71,14 @@ function printBanner(cfg) {
 
 // ── Entry point ─────────────────────────────────────────────────────────────
 
-async function startCommand(opts) {
+export async function startCommand(opts: StartOpts): Promise<void> {
   const cfg = buildConfig(opts);
   setLogLevel(cfg.logLevel);
 
   try {
     await resolveMarket(cfg);
   } catch (err) {
-    log.error('market', `Failed to find active BTC 5-min market: ${err.message}`);
+    log.error('market', `Failed to find active BTC 5-min market: ${(err as Error).message}`);
     process.exit(1);
   }
 
@@ -100,7 +107,7 @@ async function startCommand(opts) {
     );
   }, 30_000);
 
-  const shutdown = (signal) => {
+  const shutdown = (signal: string): void => {
     console.log('');
     log.info('shutdown', `Received ${signal} – shutting down…`);
     clearInterval(summaryInterval);
@@ -111,11 +118,11 @@ async function startCommand(opts) {
     arbitrageEngine.stop();
     orderSimulator.stop();
 
-    const p = orderSimulator.portfolio();
+    const p        = orderSimulator.portfolio();
+    const colourPnl = p.cumPnl >= 0 ? chalk.green : chalk.red;
     console.log('');
     console.log(chalk.bold('  ── Final Portfolio ──────────────────────────'));
     console.log(chalk.gray(`  Orders  : ${p.total} (${p.open} open / ${p.settled} settled)`));
-    const colourPnl = p.cumPnl >= 0 ? chalk.green : chalk.red;
     console.log(`  Cum P&L : ${colourPnl(`$${p.cumPnl.toFixed(2)}`)}`);
     console.log('');
 
@@ -127,5 +134,3 @@ async function startCommand(opts) {
 
   log.success('ready', 'All services running – press Ctrl+C to stop');
 }
-
-module.exports = { startCommand };
