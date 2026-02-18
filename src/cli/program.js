@@ -42,51 +42,20 @@ function createProgram() {
       '100',
     )
     .option(
-      '-m, --market-id <conditionId>',
-      'Polymarket market condition ID (skips simulation mode)',
-    )
-    .option(
-      '--yes-token <tokenId>',
-      'Polymarket YES token ID',
-    )
-    .option(
-      '--no-token <tokenId>',
-      'Polymarket NO token ID',
-    )
-    .option(
       '-l, --log-level <level>',
       'Log level: debug | info | warn | error',
       'info',
-    )
-    .option(
-      '--no-auto-market',
-      'Disable automatic Polymarket market discovery (forces simulation mode)',
     )
     .action(startCommand);
 
   // ── help augmentation ──────────────────────────────────────────────────────
   program.addHelpText('after', `
 Examples:
-  # Run with defaults (simulation mode, BTC, 0.05% threshold)
+  # Run with defaults
   $ arb start
 
   # Lower threshold, larger orders, debug logging
   $ arb start --threshold 0.02 --order-size 500 --log-level debug
-
-  # Connect to a real Polymarket BTC market
-  $ arb start \\
-      --market-id 0x1234...abcd \\
-      --yes-token 0xaaaa...1111 \\
-      --no-token  0xbbbb...2222
-
-  # Use environment variables for Polymarket IDs
-  $ POLYMARKET_MARKET_ID=0x... POLYMARKET_YES_TOKEN=0x... arb start
-
-  # Auto-discover the live BTC 5-min market from Polymarket (default behaviour)
-  $ arb start
-
-  # Skip discovery and run fully in simulation mode
-  $ arb start --no-auto-market
 `);
 
   return program;
