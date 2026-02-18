@@ -1,0 +1,22 @@
+{
+  "name": "polymarket-arb-cli",
+  "version": "1.0.0",
+  "description": "CLI tool to simulate BTC arbitrage between Binance price feed and Polymarket prediction markets",
+  "main": "src/index.js",
+  "bin": {
+    "arb": "src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js start",
+    "dev": "node src/index.js start --log-level debug"
+  },
+  "dependencies": {
+    "chalk": "^4.1.2",
+    "commander": "^12.1.0",
+    "eventemitter3": "^5.0.1",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
