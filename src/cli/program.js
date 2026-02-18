@@ -58,6 +58,10 @@ function createProgram() {
       'Log level: debug | info | warn | error',
       'info',
     )
+    .option(
+      '--no-auto-market',
+      'Disable automatic Polymarket market discovery (forces simulation mode)',
+    )
     .action(startCommand);
 
   // ── help augmentation ──────────────────────────────────────────────────────
@@ -77,6 +81,12 @@ Examples:
 
   # Use environment variables for Polymarket IDs
   $ POLYMARKET_MARKET_ID=0x... POLYMARKET_YES_TOKEN=0x... arb start
+
+  # Auto-discover the live BTC 5-min market from Polymarket (default behaviour)
+  $ arb start
+
+  # Skip discovery and run fully in simulation mode
+  $ arb start --no-auto-market
 `);
 
   return program;
